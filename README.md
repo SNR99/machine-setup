@@ -1,59 +1,49 @@
 # machine-setup
 
-How my terminal behaves, without oh-my-zsh or powerlevel10k: the prompt, key
-bindings, suggestions, highlighting and fuzzy finder, plus a few small commands.
-Nothing else. It is not a full machine setup.
+Terminal setup for macOS zsh: prompt, keybindings, history, fzf, suggestions,
+highlighting, a few aliases and helpers. No oh-my-zsh or powerlevel10k, and not
+a full machine setup.
 
 ## What you get
 
-Two files. `interactive.zsh` holds the terminal behaviour:
+`interactive.zsh`:
 
-- **Prompt:** the current folder on one line and `❯` on the next, green or red
-  by the last command's result. Once a command is entered, its prompt collapses
-  to a bare `❯`.
-- **Empty Enter** does nothing.
-- **Suggestions and highlighting:** grey suggestions from history as you type
-  (→ accepts), and commands coloured green or red.
-- **History:** Up/Down search by what is already typed; duplicates are not saved.
-- **Fuzzy finder:** Ctrl-R searches history; Ctrl-T picks a file with a preview.
-- **Completion:** ignores case, coloured, grouped under headings.
-- **Esc Esc** puts `sudo` in front of the current or previous command.
-- **Folders:** type a folder name to `cd` into it; `...` and `....` go up two
-  and three levels.
+- **Prompt:** current folder on one line, `❯` on the next, green or red by the
+  last exit status; collapses to `❯` once a command is entered.
+- **Editing:** empty Enter does nothing; Esc Esc toggles `sudo` on the current
+  or previous command; Up/Down search history by the typed prefix.
+- **History:** shared, duplicates dropped; Ctrl-R searches history via fzf.
+- **Files:** Ctrl-T opens an fzf picker with bat file and eza folder previews.
+- **Shell:** folder name auto-`cd`s, `...`/`....` go up two/three levels;
+  case-insensitive, coloured, grouped completion.
+- **Suggestions and highlighting:** grey history suggestions (→ accepts) and
+  green/red command colouring.
 
-`extras.zsh` holds a few commands:
+`extras.zsh`:
 
-- **`ls`, `ll`, `lt`** list files through `eza`: folders first, `ll` with details
-  and hidden files, `lt` as a tree two levels deep (`lt -L 4` for deeper).
-- **`cat`, `grep`, `find`** run `bat`, `rg` and `fd` instead.
-- **`c`** copies to the clipboard: `pwd | c`.
-- **Mouse reset:** before each prompt, mouse tracking left on by a dropped SSH
-  session is turned off, so clicks don't print junk.
-- **`reload`** restarts the shell, so config changes take effect.
-- **`reap`** opens a picker listing the TCP ports your processes are
-  listening on, plus your orphaned processes that hold no port. Type to filter,
-  Tab to mark several, Enter to stop them, Esc to leave. Piped, it prints the
-  list instead.
+- **Aliases:** `ls`, `ll`, `lt` via eza (`lt -L 4` deeper); `cat` via bat;
+  `grep` via rg; `find` via fd; `c` copies to the clipboard (``pwd | c``).
+- **`reload`:** restarts the shell.
+- **Mouse reset:** clears leftover mouse tracking before each prompt, so clicks
+  after a dropped SSH session don't print junk.
+- **`reap`:** picker of your listening TCP ports and portless orphan processes
+  (type to filter, Tab to mark, Enter to stop, Esc to cancel); prints the list
+  when piped.
 
 ## Install
 
 1. Install [Homebrew](https://brew.sh).
-2. Clone this repo anywhere you like and go into it.
-3. Run `./install.sh` from there.
-4. Open a new terminal.
-5. Delete the cloned folder if you like; nothing depends on it any more.
+2. Clone this repo and run `./install.sh`.
+3. Open a new terminal; delete the clone if you like.
 
-`install.sh` does three things, each skipped if already done:
+`./install.sh` is safe to rerun and skips anything already done:
 
-1. Installs the seven tools in the `Brewfile`. It never upgrades anything already
-   installed.
-2. Copies `interactive.zsh` and `extras.zsh` into `~/.config/zsh/`. If a
-   different version is already there, it is kept as `<name>.backup-<time>`.
-3. Adds one line per file to the end of `~/.zshrc` to load it. Nothing else in
-   `~/.zshrc` is touched. Before adding the first line, it copies `~/.zshrc` to
-   `~/.zshrc.machine-setup-<time>.bak`; a run that adds nothing makes no copy.
-
-## The seven tools
+1. Installs the seven `Brewfile` tools; never upgrades existing ones.
+2. Copies `interactive.zsh` and `extras.zsh` to `~/.config/zsh/`; a differing
+   existing file is kept as `<name>.backup-<time>`.
+3. Appends one `source` line per file to `~/.zshrc` without touching anything
+   else; before the first addition, `~/.zshrc` is copied to
+   `~/.zshrc.machine-setup-<time>.bak`.
 
 | Tool | Why |
 |---|---|
@@ -65,36 +55,33 @@ Two files. `interactive.zsh` holds the terminal behaviour:
 | `ripgrep` | The `grep` alias |
 | `eza` | Previews a folder in Ctrl-T; the `ls`, `ll` and `lt` aliases |
 
+## Good to know
+
+- **macOS only.** `reap` relies on `launchctl`, `lsof` and macOS `ps`, and `c`
+  uses `pbcopy`.
+- **Aliases are interactive-only.** `grep`, `find`, `ls`, `cat` and the rest
+  aren't exported, so scripts still get the real commands.
+- **Homebrew is required.** `interactive.zsh` loads the plugins from
+  `$HOMEBREW_PREFIX` (default `/opt/homebrew`).
+
 ## Changing things
 
-The installed files are plain copies, so editing them changes only that Mac.
-To change the setup itself, clone the repo, edit and commit here, then rerun
-`./install.sh` to pick up the new version.
+Installed files are plain copies: editing them changes only that Mac. To change
+the setup itself, edit the repo and rerun `./install.sh`.
 
-## Optional, not installed
+## Optional: remote helpers
 
-Files in `optional/` are kept here but `install.sh` ignores them: nothing copies
-or loads them automatically.
+`optional/remote.zsh` is ignored by `install.sh`. It adds:
 
-- **`optional/remote.zsh`:** `code-remote` opens a folder on a machine you reach
-  over SSH in VS Code, with the VS Code profile named `remote`; `claude-remote`
-  starts Claude there inside tmux, so it survives disconnects and running it
-  again rejoins. Both ask three things in turn:
-  1. **Machine:** picked from the `Host` entries in `~/.ssh/config` and any
-     files it `Include`s. Add a `Host` block there to add a machine.
-  2. **Username:** prefilled with that host's `User`; Enter accepts it.
-  3. **Folder:** browsed one level at a time from that user's home folder.
-     Enter opens the highlighted folder (`./` is the one you're in), → goes
-     in, ← goes up, typing filters, Esc cancels. Hidden folders aren't listed.
+- **`code-remote`:** opens a remote folder in VS Code profile `remote` (needs
+  the `code` command and Remote - SSH).
+- **`claude-remote`:** runs Claude in tmux on the remote (needs `tmux`, `zsh`,
+  `claude` there); survives disconnects and reattaches on rerun.
 
-  Menus use `fzf` when it's installed, and a numbered list otherwise.
-
-  `code-remote` needs VS Code's `code` command and its Remote - SSH extension;
-  if you have no profile named `remote`, VS Code creates an empty one.
-  `claude-remote` needs `tmux`, `zsh` and `claude` on the remote machine.
-
-To use it, copy it and load it from `~/.zshrc` yourself. No settings are
-needed:
+Both ask for the machine (`Host` entries in `~/.ssh/config` and `Include`s),
+username (prefilled from `ssh -G`), and folder (one-level browser from home:
+Enter opens, → goes in, ← goes up, typing filters, Esc cancels; hidden folders
+skipped). Menus use fzf when installed, else a numbered list.
 
 ```sh
 cp optional/remote.zsh ~/.config/zsh/remote.zsh
@@ -103,5 +90,5 @@ echo '[ -f ~/.config/zsh/remote.zsh ] && source ~/.config/zsh/remote.zsh' >> ~/.
 
 ## Not in here
 
-Everything else on the Mac: the rest of `~/.zshrc` (aliases, PATH, helper
-functions), other dotfiles, git settings, apps, and their settings.
+The rest of `~/.zshrc` (aliases, PATH, helpers), other dotfiles, git settings,
+apps, and their settings.
