@@ -119,3 +119,7 @@ touched.
 
 The rest of `~/.zshrc` (aliases, PATH, helpers), other dotfiles, git settings,
 apps, and their settings.
+
+## License
+
+MIT — see [LICENSE](LICENSE).

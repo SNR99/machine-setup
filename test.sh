@@ -32,7 +32,7 @@ echo "${MS_UNAME:-Linux}"
 EOF
 cat > "$BIN/getent" <<'EOF'
 #!/bin/sh
-echo "${MS_USER:-snr}:x:1000:1000::/home/snr:${MS_LOGIN_SHELL:-/usr/bin/zsh}"
+echo "${MS_USER:-user}:x:1000:1000::/home/user:${MS_LOGIN_SHELL:-/usr/bin/zsh}"
 EOF
 cat > "$BIN/dscl" <<'EOF'
 #!/bin/sh
