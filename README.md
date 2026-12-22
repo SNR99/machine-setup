@@ -24,6 +24,9 @@ and helpers. No oh-my-zsh or powerlevel10k, and not a full machine setup.
 - **Aliases:** `ls`, `ll`, `lt` via eza (`lt -L 4` deeper); `cat` via bat;
   `grep` via rg; `find` via fd. On Debian, `bat` and `fd` aliases are added
   for `batcat` and `fdfind` when those are the only binaries present.
+- **`c`:** copies stdin or its arguments to the local terminal clipboard via
+  OSC 52 (`pwd | c` or `c text`), so it works over headless SSH when the
+  terminal supports OSC 52.
 - **`reload`:** restarts the shell.
 - **Mouse reset:** clears leftover mouse tracking before each prompt, so clicks
   after a dropped SSH session don't print junk.
@@ -73,6 +76,9 @@ already done:
   missing).
 - **Aliases are interactive-only.** `grep`, `find`, `ls`, `cat` and the rest
   aren't exported, so scripts still get the real commands.
+- **Clipboard (`c`).** Uses OSC 52 instead of a display server, so it works
+  over SSH. In tmux, keep `set-clipboard on` enabled; some terminals block
+  OSC 52 by default.
 - **Plugin locations.** On macOS, `interactive.zsh` looks in
   `$HOMEBREW_PREFIX`, `/opt/homebrew` and `/usr/local`; on Debian it uses
   `/usr/share`. Debian's `fd` and `bat` binaries are detected as `fdfind` and

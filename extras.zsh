@@ -31,6 +31,23 @@ elif (( $+commands[fdfind] )); then
   alias fd='fdfind'
 fi
 
+# Copy to the local terminal clipboard with OSC 52: `pwd | c` or `c text`.
+# Works over headless SSH; no display or extra package needed. In tmux,
+# enable `set-clipboard on`. The terminal must allow OSC 52 clipboard writes.
+c() {
+  local data b64
+  if (( $# )); then
+    data="$*"
+  elif [[ ! -t 0 ]]; then
+    data=$(cat)
+  else
+    print -u2 'usage: ... | c   or   c text'
+    return 1
+  fi
+  b64=$(printf '%s' "$data" | base64 | tr -d '\n')
+  printf '\033]52;c;%s\007' "$b64"
+}
+
 # Before each prompt, turn off mouse tracking that a dropped SSH session or a
 # crashed terminal app may have left on (otherwise clicks print junk).
 _reset_mouse_mode() { printf '\e[?1000l\e[?1002l\e[?1003l\e[?1006l' > /dev/tty }
