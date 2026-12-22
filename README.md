@@ -22,7 +22,8 @@ and helpers. No oh-my-zsh or powerlevel10k, and not a full machine setup.
 `extras.zsh`:
 
 - **Aliases:** `ls`, `ll`, `lt` via eza (`lt -L 4` deeper); `cat` via bat;
-  `grep` via rg; `find` via fd.
+  `grep` via rg; `find` via fd. On Debian, `bat` and `fd` aliases are added
+  for `batcat` and `fdfind` when those are the only binaries present.
 - **`reload`:** restarts the shell.
 - **Mouse reset:** clears leftover mouse tracking before each prompt, so clicks
   after a dropped SSH session don't print junk.
@@ -37,18 +38,23 @@ and helpers. No oh-my-zsh or powerlevel10k, and not a full machine setup.
 2. Clone this repo and run `./install.sh`.
 3. Open a new terminal; delete the clone if you like.
 
-`./install.sh` is safe to rerun and skips anything already done:
+`./install.sh` refuses to run while oh-my-zsh is configured (`~/.oh-my-zsh`
+or its lines in `~/.zshrc`). Otherwise it is safe to rerun and skips anything
+already done:
 
 1. Installs the tools the scripts need. On macOS, the seven `Brewfile` tools
    are installed with Homebrew and existing ones are never upgraded. On
    Debian-based Linux, missing packages (`zsh` if needed, `fzf`,
    `zsh-autosuggestions`, `zsh-syntax-highlighting`, `fd-find`, `bat`,
    `ripgrep`, and `eza` or `exa`) are installed with `apt-get`.
-2. Copies `interactive.zsh` and `extras.zsh` to `~/.config/zsh/`; a differing
+2. Verifies the required commands and zsh plugin files are present.
+3. Copies `interactive.zsh` and `extras.zsh` to `~/.config/zsh/`; a differing
    existing file is kept as `<name>.backup-<time>`.
-3. Appends one `source` line per file to `~/.zshrc` without touching anything
-   else; before the first addition, `~/.zshrc` is copied to
+4. Appends one `source` line per file to `~/.zshrc` without touching anything
+   else, skipping when an active line already sources the file (comments
+   don't count); before the first addition, `~/.zshrc` is copied to
    `~/.zshrc.machine-setup-<time>.bak`.
+5. If your login shell isn't zsh, prints the `chsh` command to switch.
 
 | Tool | Debian package | Why |
 |---|---|---|
@@ -70,13 +76,14 @@ and helpers. No oh-my-zsh or powerlevel10k, and not a full machine setup.
 - **Plugin locations.** On macOS, `interactive.zsh` looks in
   `$HOMEBREW_PREFIX`, `/opt/homebrew` and `/usr/local`; on Debian it uses
   `/usr/share`. Debian's `fd` and `bat` binaries are detected as `fdfind` and
-  `batcat`. If neither `eza` nor `exa` is available, `ls`, `ll` and `lt` keep
-  their normal shell behaviour.
+  `batcat`, with `fd` and `bat` aliases added when only those exist. If
+  neither `eza` nor `exa` is available, `ls`, `ll` and `lt` keep their normal
+  shell behaviour.
 
 ## Changing things
 
-Installed files are plain copies: editing them changes only that Mac. To change
-the setup itself, edit the repo and rerun `./install.sh`.
+Installed files are plain copies: editing them changes only that machine. To
+change the setup itself, edit the repo and rerun `./install.sh`.
 
 ## Optional: remote helpers
 
