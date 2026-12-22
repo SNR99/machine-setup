@@ -15,15 +15,75 @@ REPO="$(cd "$(dirname "$0")" && pwd)"
 CONF="$HOME/.config/zsh"
 ZSHRC="$HOME/.zshrc"
 
-# ── 1. The Homebrew tools the two files use ──────────────────────────────────
-BREW="$(command -v brew || true)"
-[[ -z "$BREW" && -x /opt/homebrew/bin/brew ]] && BREW=/opt/homebrew/bin/brew
-if [[ -z "$BREW" ]]; then
-  echo "Homebrew is not installed. Install it from https://brew.sh, then run this again."
-  exit 1
+# ── 1. The tools the two files use ───────────────────────────────────────────
+case "$(uname -s)" in
+  Darwin) OS=macos ;;
+  Linux)
+    if command -v apt-get >/dev/null 2>&1; then OS=debian
+    else
+      echo "This script supports macOS and Debian-based Linux (needs apt-get)." >&2
+      exit 1
+    fi ;;
+  *)
+    echo "Unsupported system: $(uname -s). This script supports macOS and Debian-based Linux." >&2
+    exit 1 ;;
+esac
+
+if [[ $OS == macos ]]; then
+  BREW="$(command -v brew || true)"
+  [[ -z "$BREW" && -x /opt/homebrew/bin/brew ]] && BREW=/opt/homebrew/bin/brew
+  [[ -z "$BREW" && -x /usr/local/bin/brew ]] && BREW=/usr/local/bin/brew
+  if [[ -z "$BREW" ]]; then
+    echo "Homebrew is not installed. Install it from https://brew.sh, then run this again."
+    exit 1
+  fi
+  # --no-upgrade: install what is missing, never upgrade what is already there.
+  "$BREW" bundle --no-upgrade --file "$REPO/Brewfile"
+else
+  pkg_installed() {
+    dpkg-query -W -f='${Status}' "$1" 2>/dev/null | grep -q 'ok installed'
+  }
+  apt_has_candidate() {
+    [[ -n "$(apt-cache policy "$1" 2>/dev/null | awk '/Candidate:/ { print $2; exit }' | grep -v '^(none)$')" ]]
+  }
+
+  MISSING=()
+  MISSING_COUNT=0
+  for pkg in zsh fzf zsh-autosuggestions zsh-syntax-highlighting fd-find bat ripgrep; do
+    if ! pkg_installed "$pkg"; then
+      MISSING+=("$pkg")
+      MISSING_COUNT=$((MISSING_COUNT + 1))
+    fi
+  done
+  NEED_EZA=0
+  if ! pkg_installed eza && ! pkg_installed exa; then NEED_EZA=1; fi
+
+  if [[ $MISSING_COUNT -gt 0 || $NEED_EZA -eq 1 ]]; then
+    if [[ $EUID -eq 0 ]]; then
+      APT_GET=(apt-get)
+    elif command -v sudo >/dev/null 2>&1; then
+      APT_GET=(sudo apt-get)
+    else
+      echo "Installing packages needs root or sudo." >&2
+      exit 1
+    fi
+    "${APT_GET[@]}" update
+    if [[ $NEED_EZA -eq 1 ]]; then
+      if apt_has_candidate eza; then
+        MISSING+=(eza); MISSING_COUNT=$((MISSING_COUNT + 1))
+      elif apt_has_candidate exa; then
+        MISSING+=(exa); MISSING_COUNT=$((MISSING_COUNT + 1))
+      else
+        echo "note: neither eza nor exa is available from apt; ls/ll/lt aliases stay plain." >&2
+      fi
+    fi
+    if [[ $MISSING_COUNT -gt 0 ]]; then
+      "${APT_GET[@]}" install -y "${MISSING[@]}"
+    fi
+  else
+    echo "ok        apt packages already installed"
+  fi
 fi
-# --no-upgrade: install what is missing, never upgrade what is already there.
-"$BREW" bundle --no-upgrade --file "$REPO/Brewfile"
 
 # ── 2. Put each file in ~/.config/zsh, and make ~/.zshrc load it ─────────────
 # ~/.zshrc gets one line at the end per file, only if no line there mentions
