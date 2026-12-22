@@ -19,6 +19,7 @@ if (( $+commands[bat] )); then
   alias cat='bat --paging=never'
 elif (( $+commands[batcat] )); then
   alias cat='batcat --paging=never'
+  alias bat='batcat'
 fi
 if (( $+commands[rg] )); then
   alias grep='rg'
@@ -27,6 +28,7 @@ if (( $+commands[fd] )); then
   alias find='fd'
 elif (( $+commands[fdfind] )); then
   alias find='fdfind'
+  alias fd='fdfind'
 fi
 
 # Before each prompt, turn off mouse tracking that a dropped SSH session or a
