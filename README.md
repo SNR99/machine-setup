@@ -106,7 +106,9 @@ stubbed package managers.
 
 `./uninstall.sh` removes the machine-setup `source` lines from `~/.zshrc`
 (backing it up first) and deletes `~/.config/zsh/interactive.zsh` and
-`extras.zsh`; `tmux.zsh` and everything else are left alone.
+`extras.zsh`; an edited copy that differs from the repo is kept as
+`<name>.uninstalled-<time>` instead. `tmux.zsh` and everything else are left
+alone.
 
 `./uninstall.sh --purge` also removes the packages that `install.sh` recorded
 as newly installed (kept in `~/.config/zsh/.machine-setup-packages`; `zsh` is

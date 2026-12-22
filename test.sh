@@ -79,7 +79,13 @@ EOF
 cat > "$BIN/brew" <<'EOF'
 #!/bin/bash
 echo "brew $*" >> "$MS_LOG"
-if [ "$1" = list ]; then cat "$MS_BREW_LIST" 2>/dev/null || true; fi
+case "$1" in
+  list)
+    if [ -n "${MS_BREW_FAIL_LIST:-}" ]; then exit 1; fi
+    cat "$MS_BREW_LIST" 2>/dev/null || true ;;
+  bundle)
+    if [ -n "${MS_BREW_ADD:-}" ]; then printf '%s\n' "$MS_BREW_ADD" >> "$MS_BREW_LIST"; fi ;;
+esac
 exit 0
 EOF
 chmod +x "$BIN"/*
@@ -194,10 +200,29 @@ printf 'zsh\nbat\nfzf\nzsh-autosuggestions\nzsh-syntax-highlighting\nfd-find\nri
 run_install "$H8" > "$T/out" 2>&1
 assert 'noeza: no apt or sudo calls' test ! -s "$T_LOG"
 
+echo '== Uninstall leaves non-setup zshrc untouched =='
+HC="$T/h-clean"
+mkdir -p "$HC"
+printf 'line one\n\n\n' > "$HC/.zshrc"
+cp "$HC/.zshrc" "$T/zshrc-orig"
+run_uninstall "$HC" > "$T/out" 2>&1
+assert 'noop: trailing blanks preserved' cmp -s "$HC/.zshrc" "$T/zshrc-orig"
+assert 'noop: no backup made' test -z "$(ls "$HC"/.zshrc.machine-setup-uninstall-*.bak 2>/dev/null)"
+assert 'noop: reports nothing to remove' grep -q 'has no machine-setup lines' "$T/out"
+HC2="$T/h-clean-nofinal"
+mkdir -p "$HC2"
+printf 'no newline' > "$HC2/.zshrc"
+cp "$HC2/.zshrc" "$T/zshrc-nofinal-orig"
+run_uninstall "$HC2" > "$T/out" 2>&1
+assert 'noop: no-final-newline zshrc preserved' cmp -s "$HC2/.zshrc" "$T/zshrc-nofinal-orig"
+
 echo '== Uninstall =='
+printf '\n# local edit\n' >> "$H/.config/zsh/extras.zsh"
 run_uninstall "$H" > "$T/out" 2>&1
 assert 'uninstall: interactive removed' test ! -e "$H/.config/zsh/interactive.zsh"
-assert 'uninstall: extras removed' test ! -e "$H/.config/zsh/extras.zsh"
+assert 'uninstall: edited extras removed from name' test ! -e "$H/.config/zsh/extras.zsh"
+assert 'uninstall: edited extras backed up' not test -z "$(ls "$H"/.config/zsh/extras.zsh.uninstalled-* 2>/dev/null)"
+assert 'uninstall: edited extras backup has edit' grep -q '# local edit' "$H"/.config/zsh/extras.zsh.uninstalled-*
 assert 'uninstall: tmux preserved' test -f "$H/.config/zsh/tmux.zsh"
 assert 'uninstall: loader lines removed' not grep -q '^\[ -f ~/.config/zsh/' "$H/.zshrc"
 assert 'uninstall: user comment kept' grep -Fqx '# source ~/.config/zsh/interactive.zsh' "$H/.zshrc"
@@ -212,17 +237,39 @@ run_uninstall "$H7" ZDOTDIR="$H7/zdot" > "$T/out" 2>&1
 assert 'uninstall: ZDOTDIR loader lines removed' not grep -q '^\[ -f ~/.config/zsh/' "$H7/zdot/.zshrc"
 assert 'uninstall: ZDOTDIR files removed' test ! -e "$H7/.config/zsh/interactive.zsh"
 
-echo '== macOS install =='
+echo '== macOS install and state recording =='
 HM="$T/h-mac"
 mkdir -p "$HM"
 write_base_zshrc "$HM/.zshrc"
-printf '%s\n' fzf zsh-autosuggestions zsh-syntax-highlighting fd bat eza ripgrep > "$T/brew_list"
+printf '%s\n' pre-existing fzf zsh-autosuggestions zsh-syntax-highlighting fd bat ripgrep > "$T/brew_list"
 : > "$T_LOG"
-run_install "$HM" MS_UNAME=Darwin MS_BREW_LIST="$T/brew_list" MS_LOGIN_SHELL=/bin/zsh > "$T/out" 2>&1
+run_install "$HM" MS_UNAME=Darwin MS_BREW_LIST="$T/brew_list" MS_BREW_ADD=eza MS_LOGIN_SHELL=/bin/zsh > "$T/out" 2>&1
 assert 'mac: brew bundle called' grep -Eq '^brew bundle --no-upgrade --file .*Brewfile$' "$T_LOG"
 assert 'mac: files copied' test -f "$HM/.config/zsh/interactive.zsh"
 assert 'mac: extras copied' test -f "$HM/.config/zsh/extras.zsh"
 assert 'mac: loader added' grep -Fqx '[ -f ~/.config/zsh/interactive.zsh ] && source ~/.config/zsh/interactive.zsh' "$HM/.zshrc"
+assert 'mac: new formula recorded' grep -qx eza "$HM/.config/zsh/.machine-setup-packages"
+assert 'mac: pre-existing formula not recorded' not grep -qx pre-existing "$HM/.config/zsh/.machine-setup-packages"
+
+echo '== macOS purge filters missing formulae =='
+printf '%s\n' gone >> "$HM/.config/zsh/.machine-setup-packages"
+: > "$T_LOG"
+env HOME="$HM" PATH="$BIN:$PATH" HOMEBREW_PREFIX="$T/prefix" MS_UNAME=Darwin MS_BREW_LIST="$T/brew_list" \
+  "$REPO/uninstall.sh" --purge > "$T/out" 2>&1
+assert 'mac purge: removes recorded installed formula' grep -qx 'brew uninstall eza' "$T_LOG"
+assert 'mac purge: skips missing formula' not grep -q 'brew uninstall gone' "$T_LOG"
+assert 'mac purge: leaves pre-existing formula' not grep -q 'brew uninstall pre-existing' "$T_LOG"
+assert 'mac purge: state file removed' test ! -e "$HM/.config/zsh/.machine-setup-packages"
+
+echo '== macOS skips tracking when brew list fails =='
+HF="$T/h-mac-fail"
+mkdir -p "$HF"
+write_base_zshrc "$HF/.zshrc"
+printf '%s\n' pre-existing > "$T/brew_list_fail"
+: > "$T_LOG"
+run_install "$HF" MS_UNAME=Darwin MS_BREW_LIST="$T/brew_list_fail" MS_BREW_FAIL_LIST=1 MS_BREW_ADD=eza MS_LOGIN_SHELL=/bin/zsh > "$T/out" 2>&1
+assert 'mac fail: no formula recorded' test ! -e "$HF/.config/zsh/.machine-setup-packages"
+assert 'mac fail: files still copied' test -f "$HF/.config/zsh/interactive.zsh"
 
 if [[ $FAILURES -gt 0 ]]; then
   echo "$FAILURES test(s) failed" >&2

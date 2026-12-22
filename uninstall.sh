@@ -6,6 +6,7 @@
 #                             as newly installed (never zsh)
 set -euo pipefail
 
+REPO="$(cd "$(dirname "$0")" && pwd)"
 CONF="$HOME/.config/zsh"
 ZSHRC="${ZDOTDIR:-$HOME}/.zshrc"
 STATE_FILE="$CONF/.machine-setup-packages"
@@ -26,7 +27,14 @@ case "${1:-}" in
     exit 2 ;;
 esac
 
-if [[ -f "$ZSHRC" ]]; then
+STAMP="$(date +%Y%m%d-%H%M%S)"
+
+if [[ -f "$ZSHRC" ]] && grep -Fqx \
+  -e "# Prompt, shell options, fzf, autosuggestions, syntax highlighting" \
+  -e "[ -f ~/.config/zsh/interactive.zsh ] && source ~/.config/zsh/interactive.zsh" \
+  -e "# Tool aliases, reload and reap" \
+  -e "[ -f ~/.config/zsh/extras.zsh ] && source ~/.config/zsh/extras.zsh" \
+  "$ZSHRC"; then
   tmp="$(mktemp "${TMPDIR:-/tmp}/machine-setup.XXXXXX")"
   trap 'rm -f "$tmp"' EXIT
   awk '
@@ -40,25 +48,26 @@ if [[ -f "$ZSHRC" ]]; then
       for (i = 1; i <= n; i++) print lines[i]
     }
   ' "$ZSHRC" > "$tmp"
-  if ! cmp -s "$ZSHRC" "$tmp"; then
-    STAMP="$(date +%Y%m%d-%H%M%S)"
-    cp -p "$ZSHRC" "$ZSHRC.machine-setup-uninstall-$STAMP.bak"
-    cat "$tmp" > "$ZSHRC"
-    echo "removed   machine-setup lines from $ZSHRC_LABEL"
-    echo "backed up $ZSHRC_LABEL to $ZSHRC_LABEL.machine-setup-uninstall-$STAMP.bak"
-  else
-    echo "ok        $ZSHRC_LABEL has no machine-setup lines"
-  fi
+  cp -p "$ZSHRC" "$ZSHRC.machine-setup-uninstall-$STAMP.bak"
+  cat "$tmp" > "$ZSHRC"
+  echo "removed   machine-setup lines from $ZSHRC_LABEL"
+  echo "backed up $ZSHRC_LABEL to $ZSHRC_LABEL.machine-setup-uninstall-$STAMP.bak"
   rm -f "$tmp"
   trap - EXIT
+elif [[ -f "$ZSHRC" ]]; then
+  echo "ok        $ZSHRC_LABEL has no machine-setup lines"
 else
   echo "ok        $ZSHRC_LABEL not found"
 fi
 
 for name in interactive.zsh extras.zsh; do
-  if [[ -f "$CONF/$name" || -L "$CONF/$name" ]]; then
+  if [[ -f "$CONF/$name" && ! -L "$CONF/$name" && -f "$REPO/$name" ]] &&
+     cmp -s "$CONF/$name" "$REPO/$name"; then
     rm -f "$CONF/$name"
     echo "removed   ~/.config/zsh/$name"
+  elif [[ -f "$CONF/$name" || -L "$CONF/$name" ]]; then
+    mv "$CONF/$name" "$CONF/$name.uninstalled-$STAMP"
+    echo "backed up ~/.config/zsh/$name to ~/.config/zsh/$name.uninstalled-$STAMP"
   else
     echo "ok        ~/.config/zsh/$name not installed"
   fi
@@ -100,8 +109,25 @@ case "$(uname -s)" in
       echo "Homebrew is not installed; cannot purge recorded packages." >&2
       exit 1
     fi
-    failed=0
+    if ! INSTALLED_FORMULAE="$("$BREW" list --formula 2>/dev/null)"; then
+      echo "Could not list Homebrew formulae; cannot purge." >&2
+      exit 1
+    fi
+    FORMULAE=()
+    FORMULA_COUNT=0
     for pkg in "${PKGS[@]}"; do
+      if printf '%s\n' "$INSTALLED_FORMULAE" | grep -qxF "$pkg"; then
+        FORMULAE+=("$pkg")
+        FORMULA_COUNT=$((FORMULA_COUNT + 1))
+      fi
+    done
+    if [[ $FORMULA_COUNT -eq 0 ]]; then
+      rm -f "$STATE_FILE"
+      echo "No recorded Homebrew formulae are installed."
+      exit 0
+    fi
+    failed=0
+    for pkg in "${FORMULAE[@]}"; do
       "$BREW" uninstall "$pkg" || failed=1
     done
     if [[ $failed -eq 0 ]]; then
