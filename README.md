@@ -58,6 +58,9 @@ already done:
    don't count); before the first addition, `~/.zshrc` is copied to
    `~/.zshrc.machine-setup-<time>.bak`.
 5. If your login shell isn't zsh, prints the `chsh` command to switch.
+6. Records any packages it newly installed in
+   `~/.config/zsh/.machine-setup-packages` (the `zsh` package is excluded),
+   so `--purge` can remove only those later.
 
 | Tool | Debian package | Why |
 |---|---|---|
@@ -79,6 +82,11 @@ already done:
 - **Clipboard (`c`).** Uses OSC 52 instead of a display server, so it works
   over SSH. In tmux, keep `set-clipboard on` enabled; some terminals block
   OSC 52 by default.
+- **`ZDOTDIR`.** If set, `install.sh` and `uninstall.sh` update
+  `$ZDOTDIR/.zshrc`; the installed `interactive.zsh`/`extras.zsh` still live
+  in `~/.config/zsh`.
+- **Helper commands.** `c` needs `base64` and `tr`; `reap` needs `ss` or
+  `lsof` on Linux, and `launchctl` plus `lsof` on macOS.
 - **Plugin locations.** On macOS, `interactive.zsh` looks in
   `$HOMEBREW_PREFIX`, `/opt/homebrew` and `/usr/local`; on Debian it uses
   `/usr/share`. Debian's `fd` and `bat` binaries are detected as `fdfind` and
@@ -90,6 +98,20 @@ already done:
 
 Installed files are plain copies: editing them changes only that machine. To
 change the setup itself, edit the repo and rerun `./install.sh`.
+
+`./test.sh` runs installer/uninstaller checks against temporary homes and
+stubbed package managers.
+
+## Uninstall
+
+`./uninstall.sh` removes the machine-setup `source` lines from `~/.zshrc`
+(backing it up first) and deletes `~/.config/zsh/interactive.zsh` and
+`extras.zsh`; `tmux.zsh` and everything else are left alone.
+
+`./uninstall.sh --purge` also removes the packages that `install.sh` recorded
+as newly installed (kept in `~/.config/zsh/.machine-setup-packages`; `zsh` is
+never removed). Packages that already existed before installation are not
+touched.
 
 ## Not in here
 

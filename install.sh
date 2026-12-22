@@ -13,12 +13,17 @@ set -euo pipefail
 
 REPO="$(cd "$(dirname "$0")" && pwd)"
 CONF="$HOME/.config/zsh"
-ZSHRC="$HOME/.zshrc"
+ZSHRC="${ZDOTDIR:-$HOME}/.zshrc"
+STATE_FILE="$CONF/.machine-setup-packages"
+case "$ZSHRC" in
+  "$HOME"/*) ZSHRC_LABEL="~/${ZSHRC#"$HOME"/}" ;;
+  *) ZSHRC_LABEL="$ZSHRC" ;;
+esac
 
 # Oh My Zsh loads its own prompt, plugins and aliases and would conflict.
 if [[ -d "$HOME/.oh-my-zsh" ]] ||
    { [[ -f "$ZSHRC" ]] && grep -Ev '^[[:space:]]*#' "$ZSHRC" | grep -Eq 'oh-my-zsh|ohmyzsh'; }; then
-  echo "Oh My Zsh is configured. Remove ~/.oh-my-zsh and its lines from ~/.zshrc first, then run this again." >&2
+  echo "Oh My Zsh is configured. Remove ~/.oh-my-zsh and its lines from $ZSHRC_LABEL first, then run this again." >&2
   exit 1
 fi
 
@@ -36,77 +41,20 @@ case "$(uname -s)" in
     exit 1 ;;
 esac
 
-if [[ $OS == macos ]]; then
-  BREW="$(command -v brew || true)"
-  [[ -z "$BREW" && -x /opt/homebrew/bin/brew ]] && BREW=/opt/homebrew/bin/brew
-  [[ -z "$BREW" && -x /usr/local/bin/brew ]] && BREW=/usr/local/bin/brew
-  if [[ -z "$BREW" ]]; then
-    echo "Homebrew is not installed. Install it from https://brew.sh, then run this again."
-    exit 1
-  fi
-  # --no-upgrade: install what is missing, never upgrade what is already there.
-  "$BREW" bundle --no-upgrade --file "$REPO/Brewfile"
-else
-  pkg_installed() {
-    dpkg-query -W -f='${Status}' "$1" 2>/dev/null | grep -q 'ok installed'
-  }
-  apt_has_candidate() {
-    [[ -n "$(apt-cache policy "$1" 2>/dev/null | awk '/Candidate:/ { print $2; exit }' | grep -v '^(none)$')" ]]
-  }
-  apt_lists_present() {
-    compgen -G '/var/lib/apt/lists/*Packages*' >/dev/null 2>&1
-  }
-
-  MISSING=()
-  MISSING_COUNT=0
-  for pkg in zsh fzf zsh-autosuggestions zsh-syntax-highlighting fd-find bat ripgrep; do
-    if ! pkg_installed "$pkg"; then
-      MISSING+=("$pkg")
-      MISSING_COUNT=$((MISSING_COUNT + 1))
-    fi
-  done
-  NEED_EZA=0
-  if ! pkg_installed eza && ! pkg_installed exa; then NEED_EZA=1; fi
-
-  if [[ $MISSING_COUNT -gt 0 || $NEED_EZA -eq 1 ]]; then
-    # Skip the refresh when only eza/exa is missing and the current lists
-    # already show neither package (avoids apt-get update on every rerun).
-    REFRESH=0
-    if [[ $MISSING_COUNT -gt 0 ]] || ! apt_lists_present ||
-       apt_has_candidate eza || apt_has_candidate exa; then
-      REFRESH=1
-    fi
-    if [[ $REFRESH -eq 1 ]]; then
-      if [[ $EUID -eq 0 ]]; then
-        APT_GET=(apt-get)
-      elif command -v sudo >/dev/null 2>&1; then
-        # Prompt for the password once, not once per apt-get call.
-        sudo -v
-        APT_GET=(sudo apt-get)
-      else
-        echo "Installing packages needs root or sudo." >&2
-        exit 1
-      fi
-      "${APT_GET[@]}" update
-    fi
-    if [[ $NEED_EZA -eq 1 ]]; then
-      if apt_has_candidate eza; then
-        MISSING+=(eza); MISSING_COUNT=$((MISSING_COUNT + 1))
-      elif apt_has_candidate exa; then
-        MISSING+=(exa); MISSING_COUNT=$((MISSING_COUNT + 1))
-      fi
-    fi
-    if [[ $MISSING_COUNT -gt 0 ]]; then
-      "${APT_GET[@]}" install -y "${MISSING[@]}"
-    fi
-  else
-    echo "ok        apt packages already installed"
-  fi
-fi
+case "$OS" in
+  macos)
+    # shellcheck source=scripts/packages-macos.sh
+    source "$REPO/scripts/packages-macos.sh"
+    install_packages "$REPO/Brewfile" "$STATE_FILE" ;;
+  debian)
+    # shellcheck source=scripts/packages-debian.sh
+    source "$REPO/scripts/packages-debian.sh"
+    install_packages "$STATE_FILE" ;;
+esac
 
 # ── 2. Check the tools and plugin files are actually present ─────────────────
 MISSING_CMDS=
-for cmd in zsh fzf rg; do
+for cmd in zsh fzf rg base64 tr; do
   command -v "$cmd" >/dev/null 2>&1 || MISSING_CMDS="$MISSING_CMDS $cmd"
 done
 if ! command -v fd >/dev/null 2>&1 && ! command -v fdfind >/dev/null 2>&1; then
@@ -114,6 +62,13 @@ if ! command -v fd >/dev/null 2>&1 && ! command -v fdfind >/dev/null 2>&1; then
 fi
 if ! command -v bat >/dev/null 2>&1 && ! command -v batcat >/dev/null 2>&1; then
   MISSING_CMDS="$MISSING_CMDS bat"
+fi
+if [[ $OS == macos ]]; then
+  for cmd in lsof launchctl; do
+    command -v "$cmd" >/dev/null 2>&1 || MISSING_CMDS="$MISSING_CMDS $cmd"
+  done
+elif ! command -v ss >/dev/null 2>&1 && ! command -v lsof >/dev/null 2>&1; then
+  echo "note: neither ss nor lsof found; reap cannot list ports." >&2
 fi
 if [[ -n "$MISSING_CMDS" ]]; then
   echo "Missing commands:$MISSING_CMDS" >&2
@@ -152,7 +107,7 @@ backup_zshrc() {
   ZSHRC_BACKED_UP=1
   [[ -f "$ZSHRC" ]] || return 0
   cp -p "$ZSHRC" "$ZSHRC.machine-setup-$STAMP.bak"
-  echo "backed up ~/.zshrc to ~/.zshrc.machine-setup-$STAMP.bak"
+  echo "backed up $ZSHRC_LABEL to $ZSHRC_LABEL.machine-setup-$STAMP.bak"
 }
 
 # Does ~/.zshrc already source this file? Ignore commented-out lines.
@@ -182,11 +137,11 @@ install_file() {
   fi
 
   if loads_file "$name"; then
-    echo "ok        ~/.zshrc already loads $name"
+    echo "ok        $ZSHRC_LABEL already loads $name"
   else
     backup_zshrc
     printf '\n# %s\n[ -f ~/.config/zsh/%s ] && source ~/.config/zsh/%s\n' "$comment" "$name" "$name" >> "$ZSHRC"
-    echo "added     one line to ~/.zshrc for $name"
+    echo "added     one line to $ZSHRC_LABEL for $name"
   fi
 }
 
