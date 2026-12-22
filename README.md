@@ -1,8 +1,8 @@
 # machine-setup
 
-Terminal setup for macOS zsh: prompt, keybindings, history, fzf, suggestions,
-highlighting, a few aliases and helpers. No oh-my-zsh or powerlevel10k, and not
-a full machine setup.
+Terminal setup for zsh on macOS and Debian-based Linux (Debian, Ubuntu, ...):
+prompt, keybindings, history, fzf, suggestions, highlighting, a few aliases
+and helpers. No oh-my-zsh or powerlevel10k, and not a full machine setup.
 
 ## What you get
 
@@ -22,47 +22,56 @@ a full machine setup.
 `extras.zsh`:
 
 - **Aliases:** `ls`, `ll`, `lt` via eza (`lt -L 4` deeper); `cat` via bat;
-  `grep` via rg; `find` via fd; `c` copies to the clipboard (``pwd | c``).
+  `grep` via rg; `find` via fd.
 - **`reload`:** restarts the shell.
 - **Mouse reset:** clears leftover mouse tracking before each prompt, so clicks
   after a dropped SSH session don't print junk.
 - **`reap`:** picker of your listening TCP ports and portless orphan processes
   (type to filter, Tab to mark, Enter to stop, Esc to cancel); prints the list
-  when piped.
+  when piped. Uses `lsof` and `launchctl` on macOS, `ss` and `ps` on Linux.
 
 ## Install
 
-1. Install [Homebrew](https://brew.sh).
+1. On macOS, install [Homebrew](https://brew.sh). On Debian-based Linux,
+   `apt-get` is used (with `sudo` if not running as root).
 2. Clone this repo and run `./install.sh`.
 3. Open a new terminal; delete the clone if you like.
 
 `./install.sh` is safe to rerun and skips anything already done:
 
-1. Installs the seven `Brewfile` tools; never upgrades existing ones.
+1. Installs the tools the scripts need. On macOS, the seven `Brewfile` tools
+   are installed with Homebrew and existing ones are never upgraded. On
+   Debian-based Linux, missing packages (`zsh` if needed, `fzf`,
+   `zsh-autosuggestions`, `zsh-syntax-highlighting`, `fd-find`, `bat`,
+   `ripgrep`, and `eza` or `exa`) are installed with `apt-get`.
 2. Copies `interactive.zsh` and `extras.zsh` to `~/.config/zsh/`; a differing
    existing file is kept as `<name>.backup-<time>`.
 3. Appends one `source` line per file to `~/.zshrc` without touching anything
    else; before the first addition, `~/.zshrc` is copied to
    `~/.zshrc.machine-setup-<time>.bak`.
 
-| Tool | Why |
-|---|---|
-| `fzf` | Ctrl-R and Ctrl-T |
-| `zsh-autosuggestions` | Suggestions as you type |
-| `zsh-syntax-highlighting` | Command colouring |
-| `fd` | Lists files for Ctrl-T; the `find` alias |
-| `bat` | Previews a file in Ctrl-T; the `cat` alias |
-| `ripgrep` | The `grep` alias |
-| `eza` | Previews a folder in Ctrl-T; the `ls`, `ll` and `lt` aliases |
+| Tool | Debian package | Why |
+|---|---|---|
+| `fzf` | `fzf` | Ctrl-R and Ctrl-T |
+| `zsh-autosuggestions` | `zsh-autosuggestions` | Suggestions as you type |
+| `zsh-syntax-highlighting` | `zsh-syntax-highlighting` | Command colouring |
+| `fd` | `fd-find` (`fdfind`) | Lists files for Ctrl-T; the `find` alias |
+| `bat` | `bat` (`batcat`) | Previews a file in Ctrl-T; the `cat` alias |
+| `ripgrep` | `ripgrep` | The `grep` alias |
+| `eza` | `eza` (or `exa`) | Previews a folder in Ctrl-T; the `ls`, `ll` and `lt` aliases |
 
 ## Good to know
 
-- **macOS only.** `reap` relies on `launchctl`, `lsof` and macOS `ps`, and `c`
-  uses `pbcopy`.
+- **macOS and Debian-based Linux.** `reap` uses `launchctl` and `lsof` on
+  macOS, and `ss` and `ps` on Linux (falling back to `lsof` if `ss` is
+  missing).
 - **Aliases are interactive-only.** `grep`, `find`, `ls`, `cat` and the rest
   aren't exported, so scripts still get the real commands.
-- **Homebrew is required.** `interactive.zsh` loads the plugins from
-  `$HOMEBREW_PREFIX` (default `/opt/homebrew`).
+- **Plugin locations.** On macOS, `interactive.zsh` looks in
+  `$HOMEBREW_PREFIX`, `/opt/homebrew` and `/usr/local`; on Debian it uses
+  `/usr/share`. Debian's `fd` and `bat` binaries are detected as `fdfind` and
+  `batcat`. If neither `eza` nor `exa` is available, `ls`, `ll` and `lt` keep
+  their normal shell behaviour.
 
 ## Changing things
 
@@ -71,7 +80,8 @@ the setup itself, edit the repo and rerun `./install.sh`.
 
 ## Optional: remote helpers
 
-`optional/remote.zsh` is ignored by `install.sh`. It adds:
+`optional/remote.zsh` is ignored by `install.sh` and works on both macOS and
+Linux. It adds:
 
 - **`code-remote`:** opens a remote folder in VS Code profile `remote` (needs
   the `code` command and Remote - SSH).
