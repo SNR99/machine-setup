@@ -2,18 +2,32 @@
 # Sourced from ~/.zshrc by install.sh, after everything else, so the grep and
 # find aliases below can't break scripts that are sourced earlier.
 
-# File listings through eza. lt shows 2 levels; `lt -L 4` goes deeper.
-alias ls="eza --group-directories-first"
-alias ll="eza -la --group-directories-first"
-alias lt="eza --tree --level=2"
+# File listings through eza (or exa where eza isn't packaged). lt shows 2
+# levels; `lt -L 4` goes deeper.
+if (( $+commands[eza] )); then
+  alias ls='eza --group-directories-first'
+  alias ll='eza -la --group-directories-first'
+  alias lt='eza --tree --level=2'
+elif (( $+commands[exa] )); then
+  alias ls='exa'
+  alias ll='exa -la'
+  alias lt='exa --tree --level=2'
+fi
 
-# Modern replacements, all installed by the Brewfile.
-alias cat="bat --paging=never"
-alias grep="rg"
-alias find="fd"
-
-# Copy to the clipboard: `pwd | c`
-alias c="pbcopy"
+# Modern replacements. Debian ships bat as `batcat` and fd as `fdfind`.
+if (( $+commands[bat] )); then
+  alias cat='bat --paging=never'
+elif (( $+commands[batcat] )); then
+  alias cat='batcat --paging=never'
+fi
+if (( $+commands[rg] )); then
+  alias grep='rg'
+fi
+if (( $+commands[fd] )); then
+  alias find='fd'
+elif (( $+commands[fdfind] )); then
+  alias find='fdfind'
+fi
 
 # Before each prompt, turn off mouse tracking that a dropped SSH session or a
 # crashed terminal app may have left on (otherwise clicks print junk).
@@ -35,20 +49,44 @@ alias reload="exec zsh"
 # Prints one "PORT PID COMMAND PARENT" row per entry, no header.
 _reap_rows() {
   # PARENT: who started each process. A process whose parent died is adopted by
-  # launchd (PID 1) — but so is everything launchd starts itself (apps, system
-  # agents). `launchctl list` gives the PIDs launchd manages as jobs, so
-  # parent 1 and *not* in that list means a real orphan.
-  local -A managed shown
-  local p port pid ppid parent comm
-  for p in ${(f)"$(launchctl list 2>/dev/null | awk 'NR>1 && $1 ~ /^[0-9]+$/ {print $1}')"}; do
-    managed[$p]=1
-  done
+  # PID 1. On macOS that is launchd, which also starts apps and system agents
+  # itself, so `launchctl list` separates real orphans from managed jobs. On
+  # Linux the user's systemd manager also has PID 1; it is shown as systemd,
+  # not as an orphan.
+  local -A managed shown seen
+  local p port pid ppid parent comm sockets
+  if [[ $OSTYPE == darwin* ]]; then
+    for p in ${(f)"$(launchctl list 2>/dev/null | awk 'NR>1 && $1 ~ /^[0-9]+$/ {print $1}')"}; do
+      managed[$p]=1
+    done
+  fi
 
-  # Listening sockets owned by the current user.
-  # -a: AND the selectors (lsof ORs them by default, which would list every process).
-  # -P -n: raw port numbers and IPs, no DNS/service-name lookups (fast).
+  # Listening sockets owned by the current user, as "port pid" rows.
+  # macOS uses lsof; Debian's lsof is optional, so use ss there when present.
+  if [[ $OSTYPE == darwin* ]] || ! (( $+commands[ss] )); then
+    # -a: AND the selectors (lsof ORs them by default, which would list every process).
+    # -P -n: raw port numbers and IPs, no DNS/service-name lookups (fast).
+    sockets=$(lsof -nP -a -u "$USER" -iTCP -sTCP:LISTEN 2>/dev/null | awk 'NR>1 {
+      split($9, a, ":"); port=a[length(a)]
+      print port, $2
+    }' | sort -n)
+  else
+    # ss -Hltnp: no header, TCP listeners, numeric ports, process info for our processes.
+    sockets=$(ss -Hltnp 2>/dev/null | awk '{
+      addr=$4; sub(/.*:/, "", addr)
+      rest=$0
+      while (match(rest, /pid=[0-9]+/)) {
+        print addr, substr(rest, RSTART+4, RLENGTH-4)
+        rest=substr(rest, RSTART+RLENGTH)
+      }
+    }' | sort -n)
+  fi
+
   while read -r port pid; do
     [[ -n $pid ]] || continue
+    (( $+seen[$pid:$port] )) && continue
+    seen[$pid:$port]=1
+    comm=${${$(ps -o comm= -p $pid 2>/dev/null):t}// /_}
     ppid=${$(ps -o ppid= -p $pid 2>/dev/null)// /}
     if [[ -z $ppid ]]; then
       parent="?"
@@ -56,28 +94,32 @@ _reap_rows() {
       parent="${$(ps -o comm= -p $ppid 2>/dev/null):t} ($ppid)"
     elif (( $+managed[$pid] )); then
       parent="launchd"
+    elif [[ $OSTYPE == linux* && $comm == systemd ]]; then
+      parent="systemd"
     else
       parent="ORPHANED"
     fi
     shown[$pid]=1
-    comm=${${$(ps -o comm= -p $pid 2>/dev/null):t}// /_}
     printf "%-6s %-8s %-16.16s %s\n" $port $pid ${comm:-?} $parent
-  done < <(lsof -nP -a -u "$USER" -iTCP -sTCP:LISTEN 2>/dev/null | awk 'NR>1 {
-    split($9, a, ":"); port=a[length(a)]
-    key=$2 FS port
-    if (!(key in seen)) { seen[key]=1; print port, $2 }
-  }' | sort -n)
+  done <<< "$sockets"
 
   # Orphans that are not listening on any port: same test, over all your
   # processes. Skipped as noise: macOS helper services (.xpc / .appex), which
-  # launchd runs on demand without listing them, and browser crash reporters,
-  # which detach from their parent on purpose.
+  # launchd runs on demand without listing them, browser crash reporters,
+  # which detach from their parent on purpose, and the Linux systemd user
+  # manager (whose parent is PID 1 by design).
   while read -r pid ppid comm; do
     [[ $ppid == 1 ]] || continue
     (( $+managed[$pid] || $+shown[$pid] )) && continue
-    [[ $comm == *.xpc/* || $comm == *.appex/* || $comm == *crashpad_handler ]] && continue
+    if [[ $OSTYPE == darwin* ]]; then
+      [[ $comm == *.xpc/* || $comm == *.appex/* || $comm == *crashpad_handler ]] && continue
+    else
+      case ${comm:t} in
+        systemd|'(sd-pam)'|*crashpad_handler) continue ;;
+      esac
+    fi
     printf "%-6s %-8s %-16.16s %s\n" - $pid ${${comm:t}// /_} "ORPHANED (no port)"
-  done < <(ps -u "$USER" -o pid=,ppid=,comm=)
+  done < <(ps -U "$USER" -o pid=,ppid=,comm=)
 }
 
 reap() {
