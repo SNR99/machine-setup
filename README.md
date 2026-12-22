@@ -85,26 +85,6 @@ already done:
 Installed files are plain copies: editing them changes only that machine. To
 change the setup itself, edit the repo and rerun `./install.sh`.
 
-## Optional: remote helpers
-
-`optional/remote.zsh` is ignored by `install.sh` and works on both macOS and
-Linux. It adds:
-
-- **`code-remote`:** opens a remote folder in VS Code profile `remote` (needs
-  the `code` command and Remote - SSH).
-- **`claude-remote`:** runs Claude in tmux on the remote (needs `tmux`, `zsh`,
-  `claude` there); survives disconnects and reattaches on rerun.
-
-Both ask for the machine (`Host` entries in `~/.ssh/config` and `Include`s),
-username (prefilled from `ssh -G`), and folder (one-level browser from home:
-Enter opens, → goes in, ← goes up, typing filters, Esc cancels; hidden folders
-skipped). Menus use fzf when installed, else a numbered list.
-
-```sh
-cp optional/remote.zsh ~/.config/zsh/remote.zsh
-echo '[ -f ~/.config/zsh/remote.zsh ] && source ~/.config/zsh/remote.zsh' >> ~/.zshrc
-```
-
 ## Not in here
 
 The rest of `~/.zshrc` (aliases, PATH, helpers), other dotfiles, git settings,
