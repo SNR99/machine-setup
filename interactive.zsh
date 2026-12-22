@@ -57,6 +57,8 @@ autoload -Uz up-line-or-beginning-search down-line-or-beginning-search
 zle -N up-line-or-beginning-search; zle -N down-line-or-beginning-search
 bindkey '^[[A' up-line-or-beginning-search
 bindkey '^[[B' down-line-or-beginning-search
+bindkey '^[OA' up-line-or-beginning-search
+bindkey '^[OB' down-line-or-beginning-search
 
 # Enter on an empty prompt does nothing (no new prompt is drawn).
 # $CONTEXT check: inside a multi-line command (for/if/quote), blank lines still go through.
@@ -66,13 +68,85 @@ _accept_line_unless_empty() {
 zle -N accept-line _accept_line_unless_empty
 
 # Fuzzy finder: Ctrl-R history search, Ctrl-T file picker
-# Ctrl-T lists through fd (includes dotfiles, skips .git and gitignored files)
-# and previews the highlighted entry: bat for files, an eza tree for folders.
-export FZF_DEFAULT_COMMAND='fd --type f --hidden --follow --exclude .git'
-export FZF_CTRL_T_COMMAND='fd --hidden --follow --exclude .git'
-export FZF_CTRL_T_OPTS="--preview '[[ -d {} ]] && eza --tree --level=2 --color=always {} || bat --color=always --style=numbers --line-range=:200 {}'"
-source <(fzf --zsh)
+# Ctrl-T lists through fd/fdfind (includes dotfiles, skips .git and gitignored
+# files) and previews the highlighted entry: bat/batcat for files, an eza/exa
+# tree for folders.
+if (( $+commands[fd] )); then
+  export FZF_DEFAULT_COMMAND='fd --type f --hidden --follow --exclude .git'
+  export FZF_CTRL_T_COMMAND='fd --hidden --follow --exclude .git'
+elif (( $+commands[fdfind] )); then
+  export FZF_DEFAULT_COMMAND='fdfind --type f --hidden --follow --exclude .git'
+  export FZF_CTRL_T_COMMAND='fdfind --hidden --follow --exclude .git'
+else
+  export FZF_DEFAULT_COMMAND='find . -type f -not -path "*/.git/*"'
+  export FZF_CTRL_T_COMMAND='find . -not -path "*/.git/*"'
+fi
 
-# Typing aids — syntax highlighting must be sourced last of these
-source ${HOMEBREW_PREFIX:-/opt/homebrew}/share/zsh-autosuggestions/zsh-autosuggestions.zsh
-source ${HOMEBREW_PREFIX:-/opt/homebrew}/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh
+_preview_bat=bat
+(( $+commands[bat] )) || _preview_bat=batcat
+(( $+commands[$_preview_bat] )) || _preview_bat=
+_preview_eza=eza
+(( $+commands[eza] )) || _preview_eza=exa
+(( $+commands[$_preview_eza] )) || _preview_eza=
+if [[ -n $_preview_bat ]]; then
+  _preview_file="$_preview_bat --color=always --style=numbers --line-range=:200 {}"
+else
+  _preview_file='cat {}'
+fi
+if [[ -n $_preview_eza ]]; then
+  _preview_dir="$_preview_eza --tree --level=2 --color=always {}"
+else
+  _preview_dir='ls -la {}'
+fi
+export FZF_CTRL_T_OPTS="--preview '[[ -d {} ]] && $_preview_dir || $_preview_file'"
+unset _preview_bat _preview_eza _preview_file _preview_dir
+
+if (( $+commands[fzf] )); then
+  if fzf --zsh >/dev/null 2>&1; then
+    source <(fzf --zsh)
+  else
+    # fzf before 0.48 has no --zsh; use the shell files shipped with it.
+    _fzf_source() {
+      local f
+      for f in "$@"; do
+        [[ -r $f ]] && { source "$f"; return 0; }
+      done
+      return 1
+    }
+    _fzf_source \
+      "${HOMEBREW_PREFIX:+$HOMEBREW_PREFIX/opt/fzf/shell/key-bindings.zsh}" \
+      /opt/homebrew/opt/fzf/shell/key-bindings.zsh \
+      /usr/local/opt/fzf/shell/key-bindings.zsh \
+      /usr/share/doc/fzf/examples/key-bindings.zsh \
+      /usr/share/fzf/key-bindings.zsh \
+      /usr/share/fzf/shell/key-bindings.zsh
+    _fzf_source \
+      "${HOMEBREW_PREFIX:+$HOMEBREW_PREFIX/opt/fzf/shell/completion.zsh}" \
+      /opt/homebrew/opt/fzf/shell/completion.zsh \
+      /usr/local/opt/fzf/shell/completion.zsh \
+      /usr/share/doc/fzf/examples/completion.zsh \
+      /usr/share/fzf/completion.zsh \
+      /usr/share/fzf/shell/completion.zsh
+    unfunction _fzf_source
+  fi
+fi
+
+# Typing aids — syntax highlighting must be sourced last of these.
+# macOS gets them from Homebrew; Debian packages them under /usr/share.
+_source_zsh_plugin() {
+  local name=$1 dir
+  local -a dirs
+  [[ -n ${HOMEBREW_PREFIX:-} ]] && dirs+=("$HOMEBREW_PREFIX/share/$name")
+  dirs+=(/opt/homebrew/share/$name /usr/local/share/$name /usr/share/$name)
+  for dir in $dirs; do
+    if [[ -r $dir/$name.zsh ]]; then
+      source "$dir/$name.zsh"
+      return 0
+    fi
+  done
+  print -u2 "machine-setup: $name not found (run install.sh or set HOMEBREW_PREFIX)"
+  return 1
+}
+_source_zsh_plugin zsh-autosuggestions
+_source_zsh_plugin zsh-syntax-highlighting
+unfunction _source_zsh_plugin
