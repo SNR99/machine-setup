@@ -25,7 +25,11 @@ add-zsh-hook precmd _gap_before_prompt
 
 # Shell behaviour
 setopt auto_cd auto_pushd pushd_ignore_dups interactive_comments
-# History: shared between open terminals, each command kept once, with a timestamp
+# History: shared between open terminals, each command kept once, with a timestamp.
+# Kept in $ZDOTDIR (or ~) while the rest of the shell setup lives in ~/.config/zsh.
+HISTFILE="${ZDOTDIR:-$HOME}/.zsh_history"
+HISTSIZE=10000
+SAVEHIST=10000
 setopt share_history hist_ignore_all_dups hist_save_no_dups extended_history
 
 # Tab completion: start it unless ~/.zshrc already has (it must only start once)

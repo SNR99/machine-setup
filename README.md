@@ -12,7 +12,9 @@ and helpers. No oh-my-zsh or powerlevel10k, and not a full machine setup.
   last exit status; collapses to `❯` once a command is entered.
 - **Editing:** empty Enter does nothing; Esc Esc toggles `sudo` on the current
   or previous command; Up/Down search history by the typed prefix.
-- **History:** shared, duplicates dropped; Ctrl-R searches history via fzf.
+- **History:** shared, 10,000 entries in memory and on disk, stored in
+  `$ZDOTDIR/.zsh_history` (or `~/.zsh_history`), duplicates dropped; Ctrl-R
+  searches history via fzf.
 - **Files:** Ctrl-T opens an fzf picker with bat file and eza folder previews.
 - **Shell:** folder name auto-`cd`s, `...`/`....` go up two/three levels;
   case-insensitive, coloured, grouped completion.
@@ -83,8 +85,8 @@ already done:
   over SSH. In tmux, keep `set-clipboard on` enabled; some terminals block
   OSC 52 by default.
 - **`ZDOTDIR`.** If set, `install.sh` and `uninstall.sh` update
-  `$ZDOTDIR/.zshrc`; the installed `interactive.zsh`/`extras.zsh` still live
-  in `~/.config/zsh`.
+  `$ZDOTDIR/.zshrc` and history is stored in `$ZDOTDIR/.zsh_history`; the
+  installed `interactive.zsh`/`extras.zsh` still live in `~/.config/zsh`.
 - **Helper commands.** `c` needs `base64` and `tr`; `reap` needs `ss` or
   `lsof` on Linux, and `launchctl` plus `lsof` on macOS.
 - **Plugin locations.** On macOS, `interactive.zsh` looks in
