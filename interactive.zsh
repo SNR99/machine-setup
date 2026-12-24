@@ -3,17 +3,32 @@
 # before any aliases that redefine grep or find (so the scripts sourced below
 # are parsed with the real commands).
 
-# Prompt: current dir in cyan, then ❯ on its own line, green/red by last exit status
-_prompt_full=$'%F{cyan}%~%f\n%(?.%F{green}.%F{red})❯%f '
+# Prompt: user in magenta (red for root), dimmed @, host in cyan, path (up to 3
+# components, last one bold) in default colour, then ❯ on its own line,
+# green/red by last exit status
+_prompt_head=$'%(!.%F{red}.%F{magenta})%B%n%b%F{8}@%f%F{cyan}%m%f%F{8}:%f '
+_prompt_tail=$'\n%(?.%F{green}.%F{red})❯%f '
 _prompt_short='%(?.%F{green}.%F{red})❯%f '
-PROMPT=$_prompt_full
+
+# Path: match %3~ (at most 3 components), dim the parent, bold the last component.
+_prompt_path() {
+  local dir=${(%):-%3~} parent base
+  if [[ $dir == */* && $dir != / ]]; then
+    parent=${dir%/*} base=${dir##*/}
+    REPLY="%F{8}${parent//\%/%%}/%f%B${base//\%/%%}%b"
+  else
+    REPLY="%B${dir//\%/%%}%b"
+  fi
+}
+
+_prompt_restore() { _prompt_path; PROMPT="$_prompt_head$REPLY$_prompt_tail" }
+_prompt_restore
 
 # Transient prompt: when a command is entered, its prompt collapses to a bare ❯,
-# so only the current prompt shows the directory. precmd puts the full one back.
+# so only the current prompt shows user@host and path. precmd puts the full one back.
 # Only on the first line ($CONTEXT == start): redrawing a continuation line
 # would re-expand its `for>` / `quote>` label with stale parser state.
 _prompt_collapse() { [[ $CONTEXT == start ]] || return 0; PROMPT=$_prompt_short; zle reset-prompt }
-_prompt_restore() { PROMPT=$_prompt_full }
 autoload -Uz add-zle-hook-widget add-zsh-hook
 add-zle-hook-widget line-finish _prompt_collapse
 add-zsh-hook precmd _prompt_restore
@@ -35,7 +50,7 @@ setopt share_history hist_ignore_all_dups hist_save_no_dups extended_history
 # Tab completion: start it unless ~/.zshrc already has (it must only start once)
 (( $+functions[compdef] )) || { autoload -Uz compinit && compinit }
 zstyle ':completion:*' menu select                       # arrow-key menu
-zstyle ':completion:*' matcher-list 'm:{a-z}={A-Za-z}'   # case-insensitive
+zstyle ':completion:*' matcher-list 'm:{a-zA-Z}={A-Za-z}' # case-insensitive both ways
 
 # Completion menu: file-type colours (folders blue, executables green, links cyan)
 # and results grouped under a heading per kind (files, commands, options, ...)

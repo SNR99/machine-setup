@@ -8,8 +8,10 @@ and helpers. No oh-my-zsh or powerlevel10k, and not a full machine setup.
 
 `interactive.zsh`:
 
-- **Prompt:** current folder on one line, `❯` on the next, green or red by the
-  last exit status; collapses to `❯` once a command is entered.
+- **Prompt:** `user@host: path` (username in magenta, red for root; short
+  hostname in cyan; up to three path components, parent dimmed and last
+  component bold) on one line, `❯` on the next, green or red by the last exit
+  status; collapses to `❯` once a command is entered.
 - **Editing:** empty Enter does nothing; Esc Esc toggles `sudo` on the current
   or previous command; Up/Down search history by the typed prefix.
 - **History:** shared, 10,000 entries in memory and on disk, stored in
