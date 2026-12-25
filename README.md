@@ -8,10 +8,12 @@ and helpers. No oh-my-zsh or powerlevel10k, and not a full machine setup.
 
 `interactive.zsh`:
 
-- **Prompt:** `user@host: path` (username in magenta, red for root; short
-  hostname in cyan; up to three path components, parent dimmed and last
-  component bold) on one line, `❯` on the next, green or red by the last exit
-  status; collapses to `❯` once a command is entered.
+- **Prompt:** `user@host: path · branch` (username in magenta, red for root;
+  short hostname in cyan; up to three path components, parent dimmed and last
+  component bold; inside a git repository the branch follows after a `·`
+  using `git` from `PATH`, showing the short hash when detached and nothing
+  if `git` isn't available) on one line, `❯` on the next, green or red by
+  the last exit status; collapses to `❯` once a command is entered.
 - **Editing:** empty Enter does nothing; Esc Esc toggles `sudo` on the current
   or previous command; Up/Down search history by the typed prefix.
 - **History:** shared, 10,000 entries in memory and on disk, stored in
@@ -84,6 +86,8 @@ already done:
 - **Trash.** On Debian-based Linux, `trash-cli` is installed, providing
   `trash`/`trash-put`. macOS 15+ already ships `/usr/bin/trash`, so no
   Homebrew package is installed there.
+- **Prompt font.** The prompt uses only plain characters (`·`, `❯`), so it
+  renders in any terminal (including the Linux console) without a Nerd Font.
 - **Aliases are interactive-only.** `grep`, `find`, `ls`, `cat` and the rest
   aren't exported, so scripts still get the real commands.
 - **Clipboard (`c`).** Uses OSC 52 instead of a display server, so it works

@@ -21,7 +21,21 @@ _prompt_path() {
   fi
 }
 
-_prompt_restore() { _prompt_path; PROMPT="$_prompt_head$REPLY$_prompt_tail" }
+# Git branch: appended as ` ·  main` inside a repository (short hash if detached).
+_prompt_git() {
+  REPLY=
+  local branch
+  branch=$(git symbolic-ref --short -q HEAD 2>/dev/null) ||
+    branch=$(git rev-parse --short HEAD 2>/dev/null) || return 0
+  REPLY="%F{8} · %f%F{cyan}${branch//\%/%%}%f"
+}
+
+_prompt_restore() {
+  _prompt_path
+  local dirpath=$REPLY
+  _prompt_git
+  PROMPT="$_prompt_head${dirpath}$REPLY$_prompt_tail"
+}
 _prompt_restore
 
 # Transient prompt: when a command is entered, its prompt collapses to a bare ❯,
