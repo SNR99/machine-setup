@@ -19,7 +19,7 @@ install_packages() {
 
   missing=
   missing_count=0
-  for pkg in zsh fzf zsh-autosuggestions zsh-syntax-highlighting fd-find bat ripgrep; do
+  for pkg in trash-cli zsh fzf zsh-autosuggestions zsh-syntax-highlighting fd-find bat ripgrep; do
     if ! _ms_debian_pkg_installed "$pkg"; then
       missing="${missing:+$missing }$pkg"
       missing_count=$((missing_count + 1))

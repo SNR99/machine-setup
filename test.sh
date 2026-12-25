@@ -95,7 +95,8 @@ T_CANDIDATES="$T/candidates"
 T_LOG="$T/log"
 export MS_INSTALLED="$T_INSTALLED" MS_CANDIDATES="$T_CANDIDATES" MS_LOG="$T_LOG"
 
-ALL_PKGS='zsh
+ALL_PKGS='trash-cli
+zsh
 bat
 fzf
 zsh-autosuggestions
@@ -133,6 +134,8 @@ assert 'fresh: tmux preserved' test -f "$H/.config/zsh/tmux.zsh"
 assert 'fresh: apt update called' grep -qx 'apt-get update' "$T_LOG"
 assert 'fresh: single sudo -v' test "$(line_count "$T_LOG" '^sudo -v$')" -eq 1
 assert 'fresh: apt install includes eza' grep -Eq '^apt-get install -y .* eza$' "$T_LOG"
+assert 'fresh: apt installs trash-cli first' grep -Eq '^apt-get install -y trash-cli ' "$T_LOG"
+assert 'fresh: state records trash-cli' grep -qx trash-cli "$H/.config/zsh/.machine-setup-packages"
 assert 'fresh: state records eza' grep -qx eza "$H/.config/zsh/.machine-setup-packages"
 assert 'fresh: state excludes zsh' not grep -qx zsh "$H/.config/zsh/.machine-setup-packages"
 assert 'fresh: loader line added' grep -Fqx '[ -f ~/.config/zsh/interactive.zsh ] && source ~/.config/zsh/interactive.zsh' "$H/.zshrc"
@@ -194,7 +197,7 @@ echo '== Debian eza unavailable: no apt/sudo =='
 H8="$T/h-noeza"
 mkdir -p "$H8"
 write_base_zshrc "$H8/.zshrc"
-printf 'zsh\nbat\nfzf\nzsh-autosuggestions\nzsh-syntax-highlighting\nfd-find\nripgrep\n' > "$T_INSTALLED"
+printf 'zsh\nbat\nfzf\nzsh-autosuggestions\nzsh-syntax-highlighting\nfd-find\nripgrep\ntrash-cli\n' > "$T_INSTALLED"
 : > "$T_CANDIDATES"
 : > "$T_LOG"
 run_install "$H8" > "$T/out" 2>&1

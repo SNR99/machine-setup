@@ -51,7 +51,7 @@ already done:
 
 1. Installs the tools the scripts need. On macOS, the seven `Brewfile` tools
    are installed with Homebrew and existing ones are never upgraded. On
-   Debian-based Linux, missing packages (`zsh` if needed, `fzf`,
+   Debian-based Linux, missing packages (`trash-cli`, `zsh` if needed, `fzf`,
    `zsh-autosuggestions`, `zsh-syntax-highlighting`, `fd-find`, `bat`,
    `ripgrep`, and `eza` or `exa`) are installed with `apt-get`.
 2. Verifies the required commands and zsh plugin files are present.
@@ -81,6 +81,9 @@ already done:
 - **macOS and Debian-based Linux.** `reap` uses `launchctl` and `lsof` on
   macOS, and `ss` and `ps` on Linux (falling back to `lsof` if `ss` is
   missing).
+- **Trash.** On Debian-based Linux, `trash-cli` is installed, providing
+  `trash`/`trash-put`. macOS 15+ already ships `/usr/bin/trash`, so no
+  Homebrew package is installed there.
 - **Aliases are interactive-only.** `grep`, `find`, `ls`, `cat` and the rest
   aren't exported, so scripts still get the real commands.
 - **Clipboard (`c`).** Uses OSC 52 instead of a display server, so it works
